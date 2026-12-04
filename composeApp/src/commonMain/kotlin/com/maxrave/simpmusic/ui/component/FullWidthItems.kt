@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.neonCyan
 import com.maxrave.simpmusic.ui.theme.cyber
 import com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme
 import com.maxrave.simpmusic.ui.theme.cyberBlock
@@ -653,7 +654,7 @@ fun PlaylistFullWidthItems(
                         Image(
                             imageVector = SimpIcons.PushPin,
                             contentDescription = null,
-                            colorFilter = ColorFilter.tint(if (forceDark) Color.Cyan else MaterialTheme.colorScheme.primary),
+                            colorFilter = ColorFilter.tint(if (forceDark) neonCyan else MaterialTheme.colorScheme.primary),
                             modifier =
                                 Modifier
                                     .rotate(30f)

@@ -1,5 +1,11 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.theme.neonCyan
+import com.maxrave.simpmusic.ui.theme.parseNeonHex
+import com.maxrave.simpmusic.ui.theme.NeonAccent
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.shape.CutCornerShape
 import com.maxrave.simpmusic.ui.icon.Search
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.CompositionLocalProvider
@@ -591,6 +597,10 @@ fun SettingScreen(
     val updateRepo by sharedViewModel.updateRepo.collectAsStateWithLifecycle()
     val homePicks by sharedViewModel.homePicks.collectAsStateWithLifecycle()
     val focusMode by sharedViewModel.focusMode.collectAsStateWithLifecycle()
+    val neonAccent by sharedViewModel.neonAccent.collectAsStateWithLifecycle()
+    val neonCustomHex by sharedViewModel.neonCustomHex.collectAsStateWithLifecycle()
+    val idleShutdown by sharedViewModel.idleShutdown.collectAsStateWithLifecycle()
+    val backupOnClose by sharedViewModel.backupOnClose.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
     val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
     val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
@@ -812,6 +822,84 @@ fun SettingScreen(
                         title = "Focus mode",
                         subtitle = "Apple-style look with no animations, glass or effects",
                         switch = (focusMode to { sharedViewModel.setFocusMode(it) }),
+                    )
+                    SettingItem(
+                        title = "Close when idle",
+                        subtitle = "Closes CyberSync after 30 minutes with nothing playing and no input, including in the background",
+                        switch = (idleShutdown to { sharedViewModel.setIdleShutdown(it) }),
+                    )
+                    SettingItem(
+                        title = "Back up when closing",
+                        subtitle =
+                            if (getPlatform() == Platform.Android) {
+                                "Saves settings and library to Download/CyberSync each time the app closes. Pick it on the first screen after a reinstall"
+                            } else {
+                                "Saves settings and library to Documents/CyberSync Backups each time the app quits"
+                            },
+                        switch = (backupOnClose to { sharedViewModel.setBackupOnClose(it) }),
+                    )
+                    SettingItem(
+                        title = "Neon colour",
+                        subtitle = (neonAccent?.label ?: "Custom ${neonCustomHex.orEmpty()}") + " (dark theme, outside Focus mode)",
+                        otherView = {
+                            Column {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                NeonAccent.entries.forEach { accent ->
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .size(32.dp)
+                                                .clip(CutCornerShape(topStart = 8.dp))
+                                                .background(accent.color)
+                                                .border(
+                                                    width = if (accent == neonAccent) 3.dp else 0.dp,
+                                                    color = if (accent == neonAccent) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                                                    shape = CutCornerShape(topStart = 8.dp),
+                                                ).clickable { sharedViewModel.setNeonAccent(accent) }
+                                                .semantics { contentDescription = accent.label },
+                                    )
+                                }
+                            }
+                            // Any colour by its code. Previewed as it is typed; applied only once it is a
+                            // whole 6-digit code, so a half-typed one never recolours the app.
+                            var neonCode by remember(neonCustomHex) { mutableStateOf(neonCustomHex.orEmpty()) }
+                            val typedColor = parseNeonHex(neonCode)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(32.dp)
+                                            .clip(CutCornerShape(topStart = 8.dp))
+                                            .background(typedColor ?: MaterialTheme.colorScheme.surfaceVariant)
+                                            .border(
+                                                width = if (neonCustomHex != null) 3.dp else 1.dp,
+                                                color = if (neonCustomHex != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                                                shape = CutCornerShape(topStart = 8.dp),
+                                            ),
+                                )
+                                OutlinedTextField(
+                                    value = neonCode,
+                                    onValueChange = { neonCode = it.take(7) },
+                                    singleLine = true,
+                                    placeholder = { Text("Colour code, e.g. #FF6B6B", style = typo().bodySmall) },
+                                    isError = neonCode.isNotBlank() && typedColor == null,
+                                    textStyle = typo().bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    enabled = typedColor != null,
+                                    onClick = { sharedViewModel.setNeonCustom(neonCode) },
+                                ) { Text("Apply") }
+                            }
+                            }
+                        },
                     )
                     SettingItem(
                         title = stringResource(Res.string.customize_home),
@@ -1650,111 +1738,7 @@ fun SettingScreen(
                         switch = (killServiceOnExit to { viewModel.setKillServiceOnExit(it) }),
                     )
                 }
-                // Crossfade (all platforms)
-                SettingItem(
-                    title = stringResource(Res.string.crossfade),
-                    subtitle =
-                        if (castState.isRemote) {
-                            stringResource(Res.string.not_available_while_casting)
-                        } else {
-                            stringResource(Res.string.crossfade_description)
-                        },
-                    smallSubtitle = true,
-                    switch = (crossfadeEnabled to { viewModel.setCrossfadeEnabled(it) }),
-                    isEnable = !castState.isRemote,
-                )
-                AnimatedVisibility(visible = crossfadeEnabled) {
-                    Column {
-                        SettingItem(
-                            title = stringResource(Res.string.crossfade_duration),
-                            subtitle =
-                                if (castState.isRemote) {
-                                    stringResource(Res.string.not_available_while_casting)
-                                } else if (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO) {
-                                    stringResource(Res.string.crossfade_auto)
-                                } else {
-                                    "${crossfadeDuration / 1000}s"
-                                },
-                            isEnable = !castState.isRemote,
-                            onClick = {
-                                viewModel.setAlertData(
-                                    SettingAlertState(
-                                        title = runBlocking { getString(Res.string.crossfade_duration) },
-                                        selectOne =
-                                            SettingAlertState.SelectData(
-                                                listSelect =
-                                                    listOf(
-                                                        (crossfadeDuration == DataStoreManager.CROSSFADE_DURATION_AUTO) to
-                                                            runBlocking { getString(Res.string.crossfade_auto) },
-                                                        (crossfadeDuration == 1000) to "1s",
-                                                        (crossfadeDuration == 2000) to "2s",
-                                                        (crossfadeDuration == 3000) to "3s",
-                                                        (crossfadeDuration == 5000) to "5s",
-                                                        (crossfadeDuration == 8000) to "8s",
-                                                        (crossfadeDuration == 10000) to "10s",
-                                                        (crossfadeDuration == 12000) to "12s",
-                                                        (crossfadeDuration == 15000) to "15s",
-                                                        (crossfadeDuration == 20000) to "20s",
-                                                        (crossfadeDuration == 30000) to "30s",
-                                                    ),
-                                            ),
-                                        confirm =
-                                            runBlocking { getString(Res.string.change) } to { state ->
-                                                val duration =
-                                                    when (state.selectOne?.getSelected()) {
-                                                        runBlocking {
-                                                            getString(
-                                                                Res.string.crossfade_auto,
-                                                            )
-                                                        },
-                                                        -> DataStoreManager.CROSSFADE_DURATION_AUTO
-                                                        "1s" -> 1000
-                                                        "2s" -> 2000
-                                                        "3s" -> 3000
-                                                        "5s" -> 5000
-                                                        "8s" -> 8000
-                                                        "10s" -> 10000
-                                                        "12s" -> 12000
-                                                        "15s" -> 15000
-                                                        "20s" -> 20000
-                                                        "30s" -> 30000
-                                                        else -> 5000
-                                                    }
-                                                viewModel.setCrossfadeDuration(duration)
-                                            },
-                                        dismiss = runBlocking { getString(Res.string.cancel) },
-                                    ),
-                                )
-                            },
-                        )
-//                        if (getPlatform() == Platform.Android) {
-                        SettingItem(
-                            title = stringResource(Res.string.crossfade_dj_mode),
-                            subtitle =
-                                if (castState.isRemote) {
-                                    stringResource(Res.string.not_available_while_casting)
-                                } else {
-                                    stringResource(Res.string.crossfade_dj_mode_description)
-                                },
-                            smallSubtitle = true,
-                            switch = ((crossfadeDjMode) to { viewModel.setCrossfadeDjMode(it) }),
-                            isEnable = !castState.isRemote,
-                        )
-                        SettingItem(
-                            title = stringResource(Res.string.crossfade_skip_album),
-                            subtitle =
-                                if (castState.isRemote) {
-                                    stringResource(Res.string.not_available_while_casting)
-                                } else {
-                                    stringResource(Res.string.crossfade_skip_album_description)
-                                },
-                            smallSubtitle = true,
-                            switch = ((crossfadeSkipAlbum) to { viewModel.setCrossfadeSkipAlbum(it) }),
-                            isEnable = !castState.isRemote,
-                        )
-//                        }
-                    }
-                }
+                // CyberSync: crossfade and its options are removed; the player never fades between tracks.
             }
         }
         // Deliberately not part of "storage" further down, which is Android-only: tracking and the
@@ -2526,7 +2510,7 @@ fun SettingScreen(
                                             .width(
                                                 (fraction.canvasCache * width).dp,
                                             ).background(
-                                                Color.Cyan,
+                                                neonCyan,
                                             ).fillMaxHeight(),
                                 )
                             }
@@ -2619,7 +2603,7 @@ fun SettingScreen(
                                 .size(12.dp)
                                 .clip(CircleShape.cyber())
                                 .background(
-                                    Color.Cyan,
+                                    neonCyan,
                                 ),
                         )
                         Spacer(Modifier.width(8.dp))

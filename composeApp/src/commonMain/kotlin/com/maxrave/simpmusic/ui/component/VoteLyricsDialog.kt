@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.neonCyan
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -130,7 +131,7 @@ private fun VoteRow(
                     Icon(
                         imageVector = if (voteState.state.upvote) SimpIcons.ThumbUp else SimpIcons.ThumbDown,
                         contentDescription = null,
-                        tint = Color.Cyan,
+                        tint = neonCyan,
                         modifier = Modifier.size(24.dp),
                     )
                 }

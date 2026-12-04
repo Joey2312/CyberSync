@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.Color
  * Brand seed color. The whole Material 3 ColorScheme is generated from this
  * color at runtime — see [AppTheme].
  */
-val seed = Color(0xFF00F0FF)
+val seed: Color get() = CyberLook.accent
 
 // ===== Semantic colors (not derivable from the color scheme) =====
 
@@ -16,7 +16,7 @@ val seed = Color(0xFF00F0FF)
 val favoriteColor = Color(0xFFFF2A6D)
 
 /** Currently playing lyric line. */
-val lyricActiveColor = Color(0xFF00F0FF)
+val lyricActiveColor: Color get() = CyberLook.accent
 
 val shimmerBackground = Color(0x7E383737)
 val shimmerLine = Color(0xFF4D4848)
@@ -59,7 +59,40 @@ val windowMaximiseButtonHover = Color(0xFF00B344)
 val md_theme_dark_primary = Color(0xFFB2C5FF)
 
 // ===== Cyberpunk neon palette (CyberSync) =====
-val neonCyan = Color(0xFF00F0FF)
+/** The neon accent. Named cyan for history: it follows the colour picked in Settings > Neon colour. */
+val neonCyan: Color get() = CyberLook.accent
+
+/**
+ * A colour code typed in Settings, as 6 hex digits with or without '#' ("#FF6B6B", "ff6b6b").
+ * Always opaque: a see-through neon would show the page through every line. Null if not a code.
+ */
+fun parseNeonHex(text: String?): Color? {
+    val code = text?.trim()?.removePrefix("#") ?: return null
+    if (code.length != 6 || !code.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+    return Color(("FF$code").toLong(16))
+}
+
+/** The neon colour a stored setting stands for: a preset's name or a custom "#RRGGBB" code. */
+fun neonColorOf(stored: String?): Color = parseNeonHex(stored?.takeIf { it.startsWith("#") }) ?: NeonAccent.from(stored).color
+
+/** The neon accents offered in Settings. Stored by name; a custom colour is stored as "#RRGGBB". */
+enum class NeonAccent(
+    val label: String,
+    val color: Color,
+) {
+    CYAN("Cyan", Color(0xFF00F0FF)),
+    RED("Red", Color(0xFFFF6B6B)),
+    BLUE("Blue", Color(0xFF3D8BFF)),
+    PURPLE("Purple", Color(0xFFB45CFF)),
+    PINK("Pink", Color(0xFFFF5CD6)),
+    GREEN("Green", Color(0xFF39FF88)),
+    WHITE("White", Color(0xFFF2F2F2)),
+    ;
+
+    companion object {
+        fun from(name: String?): NeonAccent = entries.firstOrNull { it.name == name } ?: CYAN
+    }
+}
 val neonMagenta = Color(0xFFFF2A6D)
 val neonYellow = Color(0xFFFCEE0A)
 val neonVoid = Color(0xFF05010D)

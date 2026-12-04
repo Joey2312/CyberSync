@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic.ui.theme
 
+import com.maxrave.simpmusic.utils.IdleShutdown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -19,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.rememberDynamicColorScheme
@@ -127,8 +133,8 @@ private fun ColorScheme.withNeutralLightSurfaces(): ColorScheme =
 private fun ColorScheme.withCyberpunkDark(): ColorScheme =
     copy(
         primary = neonCyan,
-        onPrimary = Color(0xFF001A1C),
-        primaryContainer = Color(0xFF003A40),
+        onPrimary = lerp(Color.Black, neonCyan, 0.1f),
+        primaryContainer = lerp(neonVoid, neonCyan, 0.25f),
         onPrimaryContainer = neonCyan,
         secondary = neonMagenta,
         onSecondary = Color(0xFF1F0010),
@@ -225,8 +231,21 @@ fun AppTheme(
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
                 LocalLiquidGlassEnabled provides (liquidGlassEnabled && !focusMode),
-                content = content,
-            )
+            ) {
+                // Every press, move or scroll anywhere counts as use for the idle shutdown. Observed
+                // on the Initial pass and never consumed, so nothing underneath notices.
+                Box(
+                    Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                IdleShutdown.touch()
+                            }
+                        }
+                    },
+                    propagateMinConstraints = true,
+                ) { content() }
+            }
         },
         typography = typo(colorScheme),
     )

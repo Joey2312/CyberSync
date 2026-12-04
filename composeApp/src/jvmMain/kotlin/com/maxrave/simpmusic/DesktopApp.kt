@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic
 
+import kotlin.system.exitProcess
+import kotlinx.coroutines.withTimeoutOrNull
+import com.maxrave.domain.repository.CommonRepository
+import com.maxrave.simpmusic.utils.IdleShutdown
+import com.maxrave.simpmusic.utils.DesktopCloseBackup
 import com.maxrave.simpmusic.ui.theme.cyber
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -278,6 +283,22 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { getKoin().get<LibrarySyncHostRepository>().start() }
 
     val sharedViewModel = getKoin().get<SharedViewModel>()
+
+    // Quitting (tray Quit or the idle shutdown) writes the close-time backup first.
+    val closeBackup: suspend () -> Unit = {
+        DesktopCloseBackup.runIfEnabled(getKoin().get<DataStoreManager>(), getKoin().get<CommonRepository>())
+    }
+    IdleShutdown.start(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        isPlaying = { mediaPlayerHandler.controlState.value.isPlaying },
+        shutdown = {
+            Logger.i("IdleShutdown", "30 minutes idle, closing")
+            closeBackup()
+            mediaPlayerHandler.release()
+            Sentry.endSession()
+            exitProcess(0)
+        },
+    )
     if (sharedViewModel.shouldCheckForUpdate()) {
         sharedViewModel.checkForUpdate()
     }
@@ -357,6 +378,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             }
             Divider()
             Item(quitAppString) {
+                // Bounded, so a stuck disk never keeps the app from quitting.
+                runBlocking(Dispatchers.IO) { withTimeoutOrNull(15_000) { closeBackup() } }
                 mediaPlayerHandler.release()
                 Sentry.endSession()
                 exitApplication()

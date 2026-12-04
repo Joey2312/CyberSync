@@ -44,7 +44,8 @@ import kotlin.random.Random
 private const val BARS = 28
 private const val TIMELINE_SEGMENTS = 48
 
-private val deepCyan = Color(0xFF0090FF)
+/** Low end of the pitch colour ramp: a deeper shade of the neon colour. */
+private val deepCyan: Color get() = androidx.compose.ui.graphics.lerp(neonCyan, Color.Black, 0.35f)
 private val whiteHot = Color(0xFFE8FDFF)
 
 /**

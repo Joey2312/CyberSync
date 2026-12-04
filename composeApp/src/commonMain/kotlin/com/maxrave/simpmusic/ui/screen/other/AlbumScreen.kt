@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.component.matchesTrack
+import com.maxrave.simpmusic.ui.component.InPageSearchField
 import com.maxrave.simpmusic.ui.component.NO_ARTWORK
 import com.maxrave.simpmusic.ui.theme.rememberLoaderHeld
 import com.maxrave.simpmusic.ui.theme.cyber
@@ -166,6 +168,7 @@ fun AlbumScreen(
     var showBottomSheet by rememberSaveable { mutableStateOf(false) }
     var albumBottomSheetShow by rememberSaveable { mutableStateOf(false) }
     var chosenSong: Track? by remember { mutableStateOf(null) }
+    var trackQuery by rememberSaveable { mutableStateOf("") }
 
     val selectionState = rememberSongSelectionState()
     val selectionViewModel: SongSelectionViewModel = koinViewModel()
@@ -852,12 +855,25 @@ fun AlbumScreen(
                             }
                         }
                     }
-                    items(count = uiState.trackCount, key = { index ->
-                        val item = uiState.listTrack.getOrNull(index)
-                        item?.videoId + "item_$index"
-                    }) { index ->
-                        val item = uiState.listTrack.getOrNull(index)
-                        if (item != null) {
+                    item(contentType = "track_search") {
+                        InPageSearchField(
+                            query = trackQuery,
+                            onQueryChange = { trackQuery = it },
+                            placeholder = "Search this album",
+                        )
+                    }
+                    // Filtered by title or artist; each row keeps its place in the album, so the
+                    // number and what plays next stay the album's own.
+                    val shownTracks =
+                        uiState.listTrack.withIndex().filter { (_, t) ->
+                            matchesTrack(trackQuery, t.title, t.artists.orEmpty().map { it.name })
+                        }
+                    items(count = shownTracks.size, key = { i ->
+                        val (index, item) = shownTracks[i]
+                        item.videoId + "item_$index"
+                    }) { i ->
+                        val (index, item) = shownTracks[i]
+                        run {
                             Column(modifier = Modifier.animateItem()) {
                                 SongFullWidthItems(
                                     forceDark = true,

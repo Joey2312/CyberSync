@@ -1,5 +1,9 @@
 package com.maxrave.simpmusic.ui.screen.home
 
+import com.maxrave.simpmusic.ui.theme.TextButton
+import com.maxrave.simpmusic.viewModel.SettingsViewModel
+import com.maxrave.simpmusic.expect.ui.filePickerResult
+import com.eygraber.uri.toKmpUri
 import com.maxrave.simpmusic.ui.component.NO_ARTWORK
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -133,6 +137,13 @@ fun HomePicksScreen(
         }
     }
     PlatformBackHandler(enabled = true, onBack = onBack)
+    // A fresh install lands here first: offer the backup the app writes on close, so a reinstall
+    // or a settings reset does not mean setting everything up again.
+    val settingsViewModel: SettingsViewModel = koinViewModel()
+    val restoreLauncher =
+        filePickerResult { uri ->
+            uri?.let { settingsViewModel.restore(it.toKmpUri()) }
+        }
 
     val cyber = LocalIsDarkTheme.current
     val accent = if (cyber) neonCyan else MaterialTheme.colorScheme.primary
@@ -234,6 +245,11 @@ fun HomePicksScreen(
                     PickRow(pick, selected, dimmed = full && !selected) {
                         if (!viewModel.toggle(pick)) viewModel.makeToast(fullMessage)
                     }
+                }
+            }
+            if (firstRun && isArtists) {
+                TextButton(onClick = { restoreLauncher.launch() }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Restore my setup from a backup", color = MaterialTheme.colorScheme.primary)
                 }
             }
             Row(

@@ -11,6 +11,14 @@ Based on:
 Left out of this repository because no build uses them: the store listing, screenshots, changelogs, GitHub workflows and
 editor configuration of the original project.
 
+## 2.7.0 (4 December 2026)
+
+- Neon colour in Settings: cyan, red, blue, purple, pink, green or white, or any colour by its code (#RRGGBB). The playing indicator, song rows and sound bar follow it
+- Close when idle (on by default): the app closes itself after 30 minutes with nothing playing and no input, in the background too
+- Back up when closing (on by default): settings and library are saved each time the app closes, to Download/CyberSync on Android and Documents/CyberSync Backups on Windows. The first screen after a reinstall or a settings reset offers "Restore my setup from a backup"
+- Search box on album pages (filters the album's tracks) and artist pages (searches that artist's songs)
+- Crossfade removed: tracks now play straight into each other
+
 ## 2.6.6 (27 November 2026)
 
 - Focus mode is dark by default: Apple's dark colours (black pages, system grey surfaces, red accent). It follows the Theme setting, so choosing Light there gives the light look

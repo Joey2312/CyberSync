@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.neonCyan
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -261,8 +262,8 @@ private fun lerpSmooth(
     to: Float,
 ): Float = from + (to - from) * t * t * (3f - 2f * t)
 
-/** Fill colour of the source animation (#05EBFF), constant across every keyframe. */
-private val AudioIndicatorCyan = Color(0xFF05EBFF)
+/** Fill colour of the playing animation: the neon colour picked in Settings (cyan by default). */
+private val AudioIndicatorCyan: Color get() = neonCyan
 
 private const val AUDIO_COMP_WIDTH = 200f
 private const val AUDIO_COMP_HEIGHT = 150f

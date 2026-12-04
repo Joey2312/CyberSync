@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.screen.other
 
+import com.maxrave.simpmusic.ui.component.InPageSearchField
 import com.maxrave.simpmusic.ui.component.NO_ARTWORK
 import com.maxrave.simpmusic.ui.theme.rememberLoaderHeld
 import com.maxrave.simpmusic.ui.theme.cyber
@@ -872,7 +873,53 @@ private fun ArtistSections(
     onTrackMore: (Track) -> Unit,
 ) {
     val likedSongCount by viewModel.likedSongCount.collectAsStateWithLifecycle()
+    val songSearch by viewModel.songSearch.collectAsStateWithLifecycle()
+    var songQuery by rememberSaveable(channelId) { mutableStateOf("") }
+    val playFromArtist: (Track) -> Unit = { song ->
+        viewModel.setQueueData(
+            QueueData.Data(
+                listTracks = arrayListOf(song),
+                firstPlayedTrack = song,
+                playlistId = "RDAMVM${song.videoId}",
+                playlistName = "\"${state.data.title ?: ""}\" ${getStringBlocking(Res.string.popular)}",
+                playlistType = PlaylistType.RADIO,
+                continuation = null,
+            ),
+        )
+        viewModel.loadMediaItem(song, type = Config.SONG_CLICK)
+    }
     Column {
+        // Search this artist's songs: the page itself carries only a handful, so this asks YouTube
+        // Music and keeps the results credited to this artist.
+        InPageSearchField(
+            query = songQuery,
+            onQueryChange = {
+                songQuery = it
+                viewModel.searchArtistSongs(it, state.data.title.orEmpty())
+            },
+            placeholder = "Search ${state.data.title ?: "this artist"}'s songs",
+        )
+        songSearch?.let { results ->
+            if (results.isEmpty()) {
+                Text(
+                    text = "No songs found",
+                    style = typo().bodySmall,
+                    color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                )
+            }
+            results.forEach { song ->
+                SongFullWidthItems(
+                    forceDark = true,
+                    track = song,
+                    isPlaying = song.videoId == playingTrack,
+                    modifier = Modifier.fillMaxWidth(),
+                    onMoreClickListener = { onTrackMore(song) },
+                    onClickListener = { playFromArtist(song) },
+                    onAddToQueue = { sharedViewModel.addListToQueue(arrayListOf(song)) },
+                )
+            }
+        }
         // Liked songs by this artist (issue #2524), shaped like Spotify's section: a heading, then
         // the artist's picture wearing the liked heart beside the count. Shown only once at least
         // one song is liked; opens the full list with the route's channelId, the id it was counted by.

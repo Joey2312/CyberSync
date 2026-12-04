@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic.viewModel
 
+import com.maxrave.simpmusic.utils.IdleShutdown
+import com.maxrave.simpmusic.ui.theme.CyberLook
+import com.maxrave.simpmusic.ui.theme.NeonAccent
+import com.maxrave.simpmusic.ui.theme.neonColorOf
+import com.maxrave.simpmusic.ui.theme.parseNeonHex
 import com.maxrave.simpmusic.ui.component.NO_ARTWORK
 import com.maxrave.simpmusic.utils.homePicks
 import com.maxrave.simpmusic.utils.HomePicks
@@ -2214,6 +2219,60 @@ class SharedViewModel(
             if (focus == TRUE) FALSE else glass
         }.distinctUntilChanged()
 
+    /** The neon accent picked in Settings; CyberLook.accent follows it so the whole theme recolours. */
+    private val neonStored = dataStoreManager.getString(NEON_ACCENT_KEY)
+
+    /** The preset picked, or null while a custom colour code is in use. */
+    val neonAccent: StateFlow<NeonAccent?> =
+        neonStored
+            .map { stored -> if (isCustomNeon(stored)) null else NeonAccent.from(stored) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, NeonAccent.CYAN)
+
+    /** The custom colour code ("#RRGGBB") while one is in use, else null. */
+    val neonCustomHex: StateFlow<String?> =
+        neonStored.map { stored -> stored?.takeIf { isCustomNeon(it) } }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    init {
+        viewModelScope.launch { neonStored.collect { CyberLook.accent = neonColorOf(it) } }
+    }
+
+    private fun isCustomNeon(stored: String?) = stored?.startsWith("#") == true && parseNeonHex(stored) != null
+
+    /** Uses a typed colour code as the neon colour. False (and nothing saved) when it is not a 6-digit hex code. */
+    fun setNeonCustom(code: String): Boolean {
+        if (parseNeonHex(code) == null) return false
+        val normalised = "#" + code.trim().removePrefix("#").uppercase()
+        viewModelScope.launch { dataStoreManager.putString(NEON_ACCENT_KEY, normalised) }
+        return true
+    }
+
+    /** Close the app after 30 minutes with nothing playing and no input. On unless switched off. */
+    val idleShutdown: StateFlow<Boolean> =
+        dataStoreManager.getString(IdleShutdown.ENABLED_KEY).map { it != FALSE }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    /** Write a backup every time the app closes properly (Quit, or the idle shutdown). */
+    val backupOnClose: StateFlow<Boolean> =
+        dataStoreManager.getString(IdleShutdown.BACKUP_ON_CLOSE_KEY).map { it != FALSE }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
+    init {
+        viewModelScope.launch { idleShutdown.collect { IdleShutdown.enabled = it } }
+        // CyberSync has no crossfade: its settings are gone, so a stored "on" is switched off here
+        // and the players hard-cut between tracks.
+        viewModelScope.launch { dataStoreManager.setCrossfadeEnabled(false) }
+    }
+
+    fun setIdleShutdown(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(IdleShutdown.ENABLED_KEY, if (on) TRUE else FALSE) }
+    }
+
+    fun setBackupOnClose(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(IdleShutdown.BACKUP_ON_CLOSE_KEY, if (on) TRUE else FALSE) }
+    }
+
+    fun setNeonAccent(accent: NeonAccent) {
+        viewModelScope.launch { dataStoreManager.putString(NEON_ACCENT_KEY, accent.name) }
+    }
+
     fun setFocusMode(on: Boolean) {
         viewModelScope.launch { dataStoreManager.putString(FOCUS_MODE_KEY, if (on) TRUE else FALSE) }
     }
@@ -2557,6 +2616,7 @@ private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".
 
 private const val UPDATE_REPO_KEY = "cybersync_update_repo"
 private const val FOCUS_MODE_KEY = "cybersync_focus_mode"
+private const val NEON_ACCENT_KEY = "cybersync_neon_accent"
 
 // Where CyberSync releases live; Settings > Update source overrides it, clearing it falls back here.
 private const val DEFAULT_UPDATE_REPO = "Joey2312/CyberSync"

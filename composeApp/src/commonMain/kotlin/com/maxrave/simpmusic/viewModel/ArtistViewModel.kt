@@ -1,5 +1,8 @@
 package com.maxrave.simpmusic.viewModel
 
+import org.koin.core.component.inject
+import com.maxrave.domain.utils.toTrack
+import com.maxrave.domain.repository.SearchRepository
 import androidx.lifecycle.viewModelScope
 import com.maxrave.common.Config
 import com.maxrave.domain.data.entities.ArtistEntity
@@ -67,6 +70,40 @@ class ArtistViewModel(
 
     private val _artistScreenState: MutableStateFlow<ArtistScreenState> = MutableStateFlow(Loading)
     val artistScreenState: StateFlow<ArtistScreenState> = _artistScreenState
+
+    private val searchRepository: SearchRepository by inject()
+    private val _songSearch = MutableStateFlow<List<Track>?>(null)
+
+    /** Songs found by the artist-page search; null while no search is typed. */
+    val songSearch: StateFlow<List<Track>?> = _songSearch
+    private var songSearchJob: Job? = null
+
+    /** Searches YouTube Music for "[query] [artistName]" and keeps the songs credited to that artist. */
+    fun searchArtistSongs(
+        query: String,
+        artistName: String,
+    ) {
+        songSearchJob?.cancel()
+        if (query.isBlank()) {
+            _songSearch.value = null
+            return
+        }
+        songSearchJob =
+            viewModelScope.launch {
+                delay(350) // typing settles before the request goes out
+                searchRepository.getSearchDataSong("${query.trim()} $artistName").collect { result ->
+                    if (result is Resource.Success) {
+                        _songSearch.value =
+                            result.data
+                                .orEmpty()
+                                .map { it.toTrack() }
+                                .filter { track -> track.artists.orEmpty().any { it.name.contains(artistName, ignoreCase = true) } }
+                    } else {
+                        _songSearch.value = emptyList()
+                    }
+                }
+            }
+    }
 
     fun browseArtist(channelId: String) {
         _artistScreenState.value = Loading

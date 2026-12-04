@@ -2,6 +2,7 @@
 
 package com.maxrave.simpmusic.ui.screen.player.content
 
+import com.maxrave.simpmusic.ui.theme.neonCyan
 import com.maxrave.simpmusic.ui.component.NO_ARTWORK
 import com.maxrave.simpmusic.ui.theme.cyber
 import androidx.compose.animation.Animatable
@@ -1098,7 +1099,7 @@ fun NowPlayingContentSpotify(
                                                 // receivers in one sheet, the same one the Apple Music style opens.
                                                 // Cyan rather than colorScheme.primary: this screen is force-dark whatever
                                                 // the app theme is, so a light-theme primary would sink into the black
-                                                // backdrop. Mirrors the `if (forceDark) Color.Cyan` rule in FullWidthItems.
+                                                // backdrop. Mirrors the `if (forceDark) neonCyan` rule in FullWidthItems.
                                                 IconButton(
                                                     modifier =
                                                         Modifier
@@ -1109,7 +1110,7 @@ fun NowPlayingContentSpotify(
                                                 ) {
                                                     Icon(
                                                         imageVector = SimpIcons.Headphones,
-                                                        tint = if (state.castState.isRemote) Color.Cyan else Color.White,
+                                                        tint = if (state.castState.isRemote) neonCyan else Color.White,
                                                         contentDescription = stringResource(Res.string.audio_output),
                                                     )
                                                 }
@@ -1126,7 +1127,7 @@ fun NowPlayingContentSpotify(
                                                                 state.castState.deviceName ?: "Cast",
                                                             ),
                                                         style = typo().bodySmall,
-                                                        color = Color.Cyan,
+                                                        color = neonCyan,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                     )

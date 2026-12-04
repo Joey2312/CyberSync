@@ -3,6 +3,10 @@ package com.maxrave.simpmusic.ui.theme
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -17,6 +21,9 @@ object CyberLook {
     /** Focus mode: the plain Apple-style look, with the app's own motion and effects switched off. */
     @kotlin.concurrent.Volatile
     var focus: Boolean = false
+
+    /** The neon accent picked in Settings (cyan by default). Snapshot state, so every reader redraws when it changes. */
+    var accent: Color by mutableStateOf(NeonAccent.CYAN.color)
 }
 
 /**

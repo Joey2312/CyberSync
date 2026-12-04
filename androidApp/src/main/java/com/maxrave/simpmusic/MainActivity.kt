@@ -1,5 +1,13 @@
 package com.maxrave.simpmusic
 
+import kotlin.system.exitProcess
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import com.maxrave.simpmusic.service.backup.AutoBackupWorker
+import com.maxrave.simpmusic.utils.IdleShutdown
 import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
@@ -274,6 +282,29 @@ class MainActivity : AppCompatActivity() {
         setContent {
             App(viewModel)
         }
+        startIdleShutdown()
+    }
+
+    /**
+     * Closes the app after 30 minutes paused and untouched, backing up first. Runs on a scope of the
+     * process, not this activity, so it keeps counting in the background after the activity is gone.
+     */
+    private fun startIdleShutdown() {
+        val appContext = applicationContext
+        // Resolved inside the lambdas, a minute after start at the earliest, never during onCreate.
+        val activity = this
+        IdleShutdown.start(
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            isPlaying = { activity.mediaPlayerHandler.controlState.value.isPlaying },
+            shutdown = {
+                Logger.i("IdleShutdown", "30 minutes idle, closing")
+                if (activity.dataStoreManager.getString(IdleShutdown.BACKUP_ON_CLOSE_KEY).first() != DataStoreManager.FALSE) {
+                    AutoBackupWorker.backupBeforeExit(appContext)
+                }
+                withContext(Dispatchers.Main) { activity.mediaPlayerHandler.release() }
+                exitProcess(0)
+            },
+        )
     }
 
     override fun onDestroy() {
@@ -283,6 +314,16 @@ class MainActivity : AppCompatActivity() {
         // Always unbind service if it was bound to prevent MusicBinder leak
         if (shouldStopMusicService && shouldUnbind && isFinishing) {
             viewModel.isServiceRunning = false
+        }
+        // Leaving the app for good (back out, or swiped away from recents): write the close-time backup.
+        if (isFinishing && !isChangingConfigurations) {
+            val appContext = applicationContext
+            val dataStore = dataStoreManager
+            CoroutineScope(Dispatchers.IO).launch {
+                if (dataStore.getString(IdleShutdown.BACKUP_ON_CLOSE_KEY).first() != DataStoreManager.FALSE) {
+                    AutoBackupWorker.enqueueCloseBackup(appContext)
+                }
+            }
         }
         unloadKoinModules(viewModelModule)
         super.onDestroy()

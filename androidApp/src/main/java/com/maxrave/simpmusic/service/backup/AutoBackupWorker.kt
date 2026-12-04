@@ -1,5 +1,10 @@
 package com.maxrave.simpmusic.service.backup
 
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.work.ExistingWorkPolicy
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import androidx.work.OneTimeWorkRequestBuilder
 import android.content.ContentValues
 import android.content.Context
 import android.os.Build
@@ -42,7 +47,8 @@ class AutoBackupWorker(
 
             // Check if auto backup is still enabled
             val enabled = dataStoreManager.autoBackupEnabled.first()
-            if (enabled != DataStoreManager.TRUE) {
+            // The close-time backup runs whatever the schedule switch says; it has its own setting.
+            if (!inputData.getBoolean(KEY_FORCE, false) && enabled != DataStoreManager.TRUE) {
                 Logger.i(TAG, "Auto backup is disabled, skipping...")
                 return@withContext Result.success()
             }
@@ -244,5 +250,27 @@ class AutoBackupWorker(
 
     companion object {
         private const val TAG = "AutoBackupWorker"
+        private const val KEY_FORCE = "force"
+        private const val CLOSE_WORK = "cybersync_close_backup"
+
+        private fun closeRequest() =
+            OneTimeWorkRequestBuilder<AutoBackupWorker>()
+                .setInputData(workDataOf(KEY_FORCE to true))
+                .build()
+
+        /** The backup written when the app closes; WorkManager finishes it even if the process goes. */
+        fun enqueueCloseBackup(context: Context) {
+            WorkManager.getInstance(context).enqueueUniqueWork(CLOSE_WORK, ExistingWorkPolicy.REPLACE, closeRequest())
+        }
+
+        /** As [enqueueCloseBackup], then waits up to 30 s for it, for a shutdown about to end the process. */
+        suspend fun backupBeforeExit(context: Context) {
+            val request = closeRequest()
+            val workManager = WorkManager.getInstance(context)
+            workManager.enqueueUniqueWork(CLOSE_WORK, ExistingWorkPolicy.REPLACE, request)
+            withTimeoutOrNull(30_000) {
+                workManager.getWorkInfoByIdFlow(request.id).first { it?.state?.isFinished == true }
+            }
+        }
     }
 }
