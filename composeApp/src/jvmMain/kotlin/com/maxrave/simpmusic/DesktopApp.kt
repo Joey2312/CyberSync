@@ -4,6 +4,9 @@ import kotlin.system.exitProcess
 import kotlinx.coroutines.withTimeoutOrNull
 import com.maxrave.domain.repository.CommonRepository
 import com.maxrave.simpmusic.utils.IdleShutdown
+import com.maxrave.simpmusic.utils.KeepAwake
+import com.maxrave.simpmusic.utils.KeepPlaying
+import kotlinx.coroutines.flow.map
 import com.maxrave.simpmusic.utils.DesktopCloseBackup
 import com.maxrave.simpmusic.ui.theme.cyber
 import androidx.compose.foundation.layout.Column
@@ -298,6 +301,11 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             Sentry.endSession()
             exitProcess(0)
         },
+    )
+    KeepAwake.start(
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        enabled = getKoin().get<DataStoreManager>().getString(KeepPlaying.KEY).map { it != DataStoreManager.FALSE },
+        playing = mediaPlayerHandler.controlState.map { it.isPlaying },
     )
     if (sharedViewModel.shouldCheckForUpdate()) {
         sharedViewModel.checkForUpdate()

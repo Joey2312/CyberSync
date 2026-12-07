@@ -14,6 +14,9 @@ import coil3.compose.AsyncImage as CoilAsyncImage
 /** CyberSync draws no artwork at all: no covers, portraits, avatars or backdrops. */
 val NO_ARTWORK: Boolean = true
 
+/** Set on the one request that needs the real cover (the ASCII cover art), so the no-artwork interceptor lets it through. */
+val RealArtwork = coil3.Extras.Key(default = false)
+
 /**
  * Same-named stand-in for Coil's AsyncImage, imported instead of it across the app. With [NO_ARTWORK]
  * it loads and draws nothing and takes no room, so the text beside it moves up into its place.

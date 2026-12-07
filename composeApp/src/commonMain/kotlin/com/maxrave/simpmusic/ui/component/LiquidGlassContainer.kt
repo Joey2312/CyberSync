@@ -1,5 +1,6 @@
 package com.maxrave.simpmusic.ui.component
 
+import com.maxrave.simpmusic.ui.theme.forGlass
 import com.maxrave.simpmusic.ui.theme.cyber
 import com.maxrave.simpmusic.ui.theme.cyberButton
 import androidx.compose.animation.core.Animatable
@@ -271,7 +272,7 @@ fun Modifier.drawInteractiveGlass(
     this
         .drawBackdrop(
             backdrop = backdrop,
-            shape = { shape },
+            shape = { shape.forGlass() },
             // Kyant's own default is Highlight.Default, whose HighlightStyle.Default is a
             // DIRECTIONAL rim (angle 45°, falloff 1f) — it lights one side rather than the
             // whole outline. That reads well on an elongated pill, whose long edge catches

@@ -12,6 +12,7 @@ import com.maxrave.domain.data.player.GenericPlaybackParameters
 import com.maxrave.domain.data.player.LiveStreamRegistry
 import com.maxrave.domain.mediaservice.automix.TrackStructure
 import com.maxrave.domain.mediaservice.automix.TransitionPlan
+import com.maxrave.domain.mediaservice.automix.SmoothOperator
 import com.maxrave.domain.mediaservice.automix.TransitionPlanner
 import com.maxrave.domain.data.player.PlayerConstants
 import com.maxrave.domain.data.player.PlayerError
@@ -58,6 +59,9 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 private const val TAG = "MpvPlayerAdapter"
+private const val SMOOTH_OPERATOR_KEY = "cybersync_smooth_operator"
+private const val SMOOTH_FALLBACK_BEAT_MS = 500.0
+private const val SMOOTH_GLIDE_MS = 6_000L
 
 /**
  * mpv (libmpv via JNA) implementation of [MediaPlayerInterface].
@@ -122,6 +126,13 @@ class MpvPlayerAdapter(
             }
         }
 
+        coroutineScope.launch {
+            dataStoreManager.getString(SMOOTH_OPERATOR_KEY).collect { enabled ->
+                smoothOperatorEnabled = (enabled == DataStoreManager.TRUE)
+                transitionPlans.clear()
+                pairsWithoutPlan.clear()
+            }
+        }
         coroutineScope.launch {
             dataStoreManager.crossfadeDjMode.collect { enabled ->
                 djCrossfadeEnabled = (enabled == DataStoreManager.TRUE)
@@ -242,6 +253,10 @@ class MpvPlayerAdapter(
 
     @Volatile
     private var djCrossfadeEnabled = false
+
+    /** Smooth Operatorr (beta): AutoMix locked to the measured beat grid, see SmoothOperator. */
+    @Volatile
+    private var smoothOperatorEnabled = false
 
     // Whether video content plays as video (watch-video setting) — the same condition
     // extractPlayableUrl uses to include the video stream in the edl:// merged source.
@@ -2223,13 +2238,17 @@ class MpvPlayerAdapter(
                             "actualRemaining=${actualTimeRemaining}ms, effective=${effectiveCrossfadeDurationMs}ms",
                     )
 
-                    performCrossfade(
-                        nextIndex,
-                        nextPlayer,
-                        effectiveCrossfadeDurationMs,
-                        bpmSpeedRatio,
-                        keyPitchRatio,
-                    )
+                    if (smoothOperatorEnabled) {
+                        performDjSwap(nextIndex, nextPlayer, plan, currentVideoId, nextVideoId)
+                    } else {
+                        performCrossfade(
+                            nextIndex,
+                            nextPlayer,
+                            effectiveCrossfadeDurationMs,
+                            bpmSpeedRatio,
+                            keyPitchRatio,
+                        )
+                    }
                 } catch (e: Exception) {
                     if (e !is CancellationException) {
                         Logger.e(TAG, "Crossfade error: ${e.message}", e)
@@ -2495,6 +2514,118 @@ class MpvPlayerAdapter(
     }
 
     /**
+     * Smooth Operatorr: a two-bar bass swap instead of a fade (see [SmoothOperator]). Driven by the
+     * OUTGOING playhead in beats, not by a timer, so the swap lands on the beat however long the
+     * incoming track took to start; the incoming track is seeked onto the grid once it is running and
+     * plays tempo-locked until the swap is done, then glides back to its own tempo.
+     */
+    private suspend fun performDjSwap(
+        nextIndex: Int,
+        nextPlayer: MpvPlayer,
+        plan: TransitionPlan?,
+        currentVideoId: String,
+        nextVideoId: String,
+    ) {
+        val outgoingPlayer = currentPlayer
+        val outStructure = trackStructures[currentVideoId]
+        val inStructure = trackStructures[nextVideoId]
+        val beatMs = outStructure?.beatMs?.takeIf { it > 0 } ?: SMOOTH_FALLBACK_BEAT_MS
+        val rate =
+            if (outStructure != null && inStructure != null) SmoothOperator.incomingRate(outStructure.bpm, inStructure.bpm) else 1.0
+        val userSpeed = internalPlaybackSpeed
+
+        val outFilter =
+            outgoingPlayer?.installCrossfadeChain(MpvCrossfadeFilter.HIGH_PASS, SmoothOperator.OPEN_HZ, pitchShift = false)?.sweep == true
+        val inFilter = nextPlayer.installCrossfadeChain(MpvCrossfadeFilter.HIGH_PASS, SmoothOperator.BASS_CUT_HZ, pitchShift = false).sweep
+        nextPlayer.setFadeVolume(0)
+        if (rate != 1.0) nextPlayer.setRate((rate * userSpeed).toFloat())
+
+        // Beat 0 is the plan's own bar line, not the start the caller shifted by a late trigger:
+        // counting from a shifted start would move the swap off the beat. Without a plan, the next
+        // bar line of the outgoing track when it was measured, else now.
+        val nowOut = outgoingPlayer?.time ?: 0L
+        val rawPlan =
+            transitionPlan(currentVideoId, nextVideoId)?.takeIf { nowOut in (it.outgoingStartMs - 1_000) until it.outgoingEndMs }
+        val outStartMs =
+            rawPlan?.outgoingStartMs
+                ?: outStructure?.downbeatsMs?.firstOrNull { it >= nowOut }
+                ?: nowOut
+        val inStartMs = rawPlan?.incomingStartMs ?: plan?.incomingStartMs ?: 0L
+        Logger.d(
+            TAG,
+            "DJ swap: beat=${"%.0f".format(beatMs)}ms rate=$rate plan=$plan filters out=$outFilter in=$inFilter",
+        )
+
+        var alignChecks = 0
+        var lastAlignAt = 0L
+        var swapped = false
+        try {
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val outPos = outgoingPlayer?.time ?: break
+                val elapsed = (outPos - outStartMs).coerceAtLeast(0L)
+                val beat = elapsed / beatMs
+
+                // Put the incoming track on the outgoing grid once it is actually running (and check
+                // twice more, since a seek lands asynchronously). It advances `rate` ms per outgoing ms.
+                val now = System.currentTimeMillis()
+                if (alignChecks < 3 && beat < SmoothOperator.SWAP_BEAT - 1 && nextPlayer.time > 0 && now - lastAlignAt > 250) {
+                    val target = inStartMs + (elapsed * rate).toLong()
+                    if (abs(nextPlayer.time - target) > 25) nextPlayer.seekTo(target)
+                    alignChecks++
+                    lastAlignAt = now
+                }
+
+                val mix = SmoothOperator.mixAt(beat, beatMs)
+                outgoingPlayer.setFadeVolume((mix.outgoingGain * 100).roundToInt())
+                nextPlayer.setFadeVolume((mix.incomingGain * 100).roundToInt())
+                // The swap: both EQ "knobs" thrown on the downbeat, over a 100 ms ramp. Retuned only
+                // while the ramp runs, so the loop is not writing filter commands every 15 ms.
+                if (!swapped && beat >= SmoothOperator.SWAP_BEAT) {
+                    if (outFilter) outgoingPlayer.setCrossfadeCutoffHz(MpvCrossfadeFilter.HIGH_PASS, mix.outgoingHighPassHz)
+                    if (inFilter) nextPlayer.setCrossfadeCutoffHz(MpvCrossfadeFilter.HIGH_PASS, mix.incomingHighPassHz)
+                    swapped = (beat - SmoothOperator.SWAP_BEAT) * beatMs >= SmoothOperator.SWAP_RAMP_MS
+                }
+                val outLength = outgoingPlayer.length
+                if (mix.done || (outLength > 0 && outPos >= outLength - 60)) break
+                delay(15)
+            }
+
+            finalizeCrossfade(nextIndex, nextPlayer)
+            if (rate != 1.0) glideBackToTempo(nextPlayer, (rate * userSpeed).toFloat(), userSpeed)
+        } catch (e: CancellationException) {
+            outgoingPlayer?.endCrossfadeAudio()
+            nextPlayer.endCrossfadeAudio()
+            if (committingIncomingPlayer) {
+                Logger.d(TAG, "DJ swap cancelled to commit incoming track — keeping its player")
+            } else {
+                Logger.d(TAG, "DJ swap cancelled")
+                nextPlayer.release()
+                secondaryPlayer = null
+                setCrossfading(false)
+            }
+        }
+    }
+
+    /** After a tempo-locked swap the new track eases back to its own speed over a few seconds. */
+    private fun glideBackToTempo(
+        player: MpvPlayer,
+        from: Float,
+        to: Float,
+    ) {
+        player.setRate(from)
+        coroutineScope.launch {
+            val steps = 40
+            for (i in 1..steps) {
+                delay(SMOOTH_GLIDE_MS / steps)
+                if (currentPlayer !== player || player.isReleased) return@launch
+                val t = i.toFloat() / steps
+                player.setRate(from + (to - from) * (t * t * (3 - 2 * t)))
+            }
+        }
+    }
+
+    /**
      * Finalize crossfade: swap players and cleanup
      */
     private fun finalizeCrossfade(
@@ -2600,12 +2731,16 @@ class MpvPlayerAdapter(
         transitionPlans[key]?.let { return it }
         if (key in pairsWithoutPlan) return null
         val plan =
-            TransitionPlanner.plan(
-                outgoing,
-                incoming,
-                resolveAutoCrossfadeDurationMs(currentVideoId, nextVideoId).toLong(),
-                calculateBpmSpeedRatio(currentVideoId, nextVideoId),
-            )
+            if (smoothOperatorEnabled) {
+                SmoothOperator.plan(outgoing, incoming)
+            } else {
+                TransitionPlanner.plan(
+                    outgoing,
+                    incoming,
+                    resolveAutoCrossfadeDurationMs(currentVideoId, nextVideoId).toLong(),
+                    calculateBpmSpeedRatio(currentVideoId, nextVideoId),
+                )
+            }
         if (plan != null) transitionPlans[key] = plan else pairsWithoutPlan.add(key)
         Logger.d(TAG, "AutoMix plan $key: ${plan ?: "no clear drop, plain fade at the end"}")
         return plan
@@ -2639,6 +2774,10 @@ class MpvPlayerAdapter(
         currentVideoId: String,
         nextVideoId: String,
     ): Int {
+        if (smoothOperatorEnabled) {
+            val beatMs = trackStructures[currentVideoId]?.beatMs?.takeIf { it > 0 } ?: SMOOTH_FALLBACK_BEAT_MS
+            return (SmoothOperator.BEATS * beatMs).toInt()
+        }
         val currentBpm = audioMetaCache[currentVideoId]?.bpm
         val nextBpm = audioMetaCache[nextVideoId]?.bpm
         if (currentBpm == null || nextBpm == null) return AUTO_FALLBACK_DURATION_MS
@@ -2834,6 +2973,8 @@ class MpvPlayerAdapter(
         currentVideoId: String,
         nextVideoId: String,
     ): Float {
+        // Smooth Operatorr matches tempo on the INCOMING track instead (see performDjSwap).
+        if (smoothOperatorEnabled) return 1.0f
         val currentMeta = audioMetaCache[currentVideoId]
         val nextMeta = audioMetaCache[nextVideoId]
         val currentBpm = currentMeta?.bpm

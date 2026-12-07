@@ -11,6 +11,13 @@ Based on:
 Left out of this repository because no build uses them: the store listing, screenshots, changelogs, GitHub workflows and
 editor configuration of the original project.
 
+## 2.7.1 (7 December 2026)
+
+- ASCII cover art: the Now Playing square redraws the song's cover in text, in the cover's own colours. It loads once the song is playing and types itself in row by row. Click the square to switch to the sound bar and back
+- Smooth Operatorr (beta, off by default, Windows): beat-matched transitions. Measures each song's tempo and bars, nudges the next song's speed up to 6% and swaps the bass on the beat
+- Keep playing in background (on by default, Windows): while music plays, the PC does not fall asleep on its own
+- Fixed a crash when a liquid-glass button had the angled CyberSync corner
+
 ## 2.7.0 (4 December 2026)
 
 - Neon colour in Settings: cyan, red, blue, purple, pink, green or white, or any colour by its code (#RRGGBB). The playing indicator, song rows and sound bar follow it

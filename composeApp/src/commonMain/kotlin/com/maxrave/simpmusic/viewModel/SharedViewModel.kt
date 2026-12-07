@@ -1,6 +1,7 @@
 package com.maxrave.simpmusic.viewModel
 
 import com.maxrave.simpmusic.utils.IdleShutdown
+import com.maxrave.simpmusic.utils.KeepPlaying
 import com.maxrave.simpmusic.ui.theme.CyberLook
 import com.maxrave.simpmusic.ui.theme.NeonAccent
 import com.maxrave.simpmusic.ui.theme.neonColorOf
@@ -2254,11 +2255,39 @@ class SharedViewModel(
     val backupOnClose: StateFlow<Boolean> =
         dataStoreManager.getString(IdleShutdown.BACKUP_ON_CLOSE_KEY).map { it != FALSE }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    /** Smooth Operatorr (beta, off unless switched on): beat-matched bass swap between tracks. */
+    val smoothOperator: StateFlow<Boolean> =
+        dataStoreManager.getString(SMOOTH_OPERATOR_KEY).map { it == TRUE }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** Keep playing when the app is in the background. On unless switched off. */
+    val keepPlayingInBackground: StateFlow<Boolean> =
+        dataStoreManager.getString(KeepPlaying.KEY).map { it != FALSE }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
+
     init {
         viewModelScope.launch { idleShutdown.collect { IdleShutdown.enabled = it } }
-        // CyberSync has no crossfade: its settings are gone, so a stored "on" is switched off here
-        // and the players hard-cut between tracks.
-        viewModelScope.launch { dataStoreManager.setCrossfadeEnabled(false) }
+        // CyberSync has no plain crossfade: its settings are gone and the players hard-cut between
+        // tracks. Smooth Operatorr is the one exception: it rides the crossfade path at Auto length,
+        // which is where the beat grids are measured.
+        viewModelScope.launch {
+            val smooth = dataStoreManager.getString(SMOOTH_OPERATOR_KEY).first() == TRUE
+            applySmoothOperator(smooth)
+        }
+    }
+
+    fun setSmoothOperator(on: Boolean) {
+        viewModelScope.launch {
+            dataStoreManager.putString(SMOOTH_OPERATOR_KEY, if (on) TRUE else FALSE)
+            applySmoothOperator(on)
+        }
+    }
+
+    private suspend fun applySmoothOperator(on: Boolean) {
+        dataStoreManager.setCrossfadeEnabled(on)
+        if (on) dataStoreManager.setCrossfadeDuration(DataStoreManager.CROSSFADE_DURATION_AUTO)
+    }
+
+    fun setKeepPlayingInBackground(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(KeepPlaying.KEY, if (on) TRUE else FALSE) }
     }
 
     fun setIdleShutdown(on: Boolean) {
@@ -2617,6 +2646,9 @@ private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".
 private const val UPDATE_REPO_KEY = "cybersync_update_repo"
 private const val FOCUS_MODE_KEY = "cybersync_focus_mode"
 private const val NEON_ACCENT_KEY = "cybersync_neon_accent"
+
+/** Also read by MpvPlayerAdapter under the same name. */
+private const val SMOOTH_OPERATOR_KEY = "cybersync_smooth_operator"
 
 // Where CyberSync releases live; Settings > Update source overrides it, clearing it falls back here.
 private const val DEFAULT_UPDATE_REPO = "Joey2312/CyberSync"

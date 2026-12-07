@@ -76,7 +76,11 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.maxrave.simpmusic.ui.theme.ARTWORK_VIEW_ASCII
+import com.maxrave.simpmusic.ui.theme.ARTWORK_VIEW_BARS
+import com.maxrave.simpmusic.ui.theme.ARTWORK_VIEW_KEY
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -612,20 +616,43 @@ fun NowPlayingContentSpotify(
                                                             if (!state.screenData.isVideo || !state.shouldShowVideo) 1f else 0f,
                                                         ),
                                             )
-                                            // CyberSync: the live sound bar stands in for the artwork. The image
-                                            // underneath still loads, because the backdrop palette is read from it.
+                                            // CyberSync: the artwork square shows the cover redrawn as ASCII art or
+                                            // the live sound bar; a click swaps them and the choice is kept.
                                             if (com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme.current &&
                                                 !(state.screenData.isVideo && state.shouldShowVideo)
                                             ) {
-                                                com.maxrave.simpmusic.ui.theme.CyberSoundBarArt(
-                                                    playing = state.controllerState.isPlaying,
-                                                    timeline = state.timelineFlow,
-                                                    modifier =
-                                                        Modifier
-                                                            .matchParentSize()
-                                                            .padding(3.dp)
-                                                            .clip(ArtworkShape),
-                                                )
+                                                val dataStore = org.koin.compose.koinInject<com.maxrave.domain.manager.DataStoreManager>()
+                                                val artView by dataStore.getString(ARTWORK_VIEW_KEY).collectAsState(null)
+                                                val showAscii = artView != ARTWORK_VIEW_BARS
+                                                val swapScope = rememberCoroutineScope()
+                                                Box(
+                                                    Modifier
+                                                        .matchParentSize()
+                                                        .padding(3.dp)
+                                                        .clip(ArtworkShape)
+                                                        .clickable(
+                                                            interactionSource = remember { MutableInteractionSource() },
+                                                            indication = null,
+                                                        ) {
+                                                            swapScope.launch {
+                                                                dataStore.putString(ARTWORK_VIEW_KEY, if (showAscii) ARTWORK_VIEW_BARS else ARTWORK_VIEW_ASCII)
+                                                            }
+                                                        },
+                                                ) {
+                                                    if (showAscii) {
+                                                        com.maxrave.simpmusic.ui.theme.CyberAsciiArt(
+                                                            url = artworkUrl,
+                                                            playing = state.controllerState.isPlaying,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                        )
+                                                    } else {
+                                                        com.maxrave.simpmusic.ui.theme.CyberSoundBarArt(
+                                                            playing = state.controllerState.isPlaying,
+                                                            timeline = state.timelineFlow,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
 

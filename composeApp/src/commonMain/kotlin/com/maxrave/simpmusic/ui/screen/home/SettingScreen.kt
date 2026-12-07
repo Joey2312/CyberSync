@@ -601,6 +601,8 @@ fun SettingScreen(
     val neonCustomHex by sharedViewModel.neonCustomHex.collectAsStateWithLifecycle()
     val idleShutdown by sharedViewModel.idleShutdown.collectAsStateWithLifecycle()
     val backupOnClose by sharedViewModel.backupOnClose.collectAsStateWithLifecycle()
+    val smoothOperator by sharedViewModel.smoothOperator.collectAsStateWithLifecycle()
+    val keepPlayingInBackground by sharedViewModel.keepPlayingInBackground.collectAsStateWithLifecycle()
     val aiProvider by viewModel.aiProvider.collectAsStateWithLifecycle()
     val isHasApiKey by viewModel.isHasApiKey.collectAsStateWithLifecycle()
     val useAITranslation by viewModel.useAITranslation.collectAsStateWithLifecycle()
@@ -1738,7 +1740,28 @@ fun SettingScreen(
                         switch = (killServiceOnExit to { viewModel.setKillServiceOnExit(it) }),
                     )
                 }
-                // CyberSync: crossfade and its options are removed; the player never fades between tracks.
+                // Desktop only until the Android side is wired: the battery-optimisation request, and the
+                // bass swap in CrossfadeExoPlayerAdapter (without it Android would get a plain AutoMix fade).
+                if (getPlatform() == Platform.Desktop) {
+                SettingItem(
+                    title = "Keep playing in background",
+                    subtitle = "While music plays, the PC won't fall asleep on its own (the screen can still turn off; closing the lid still sleeps)",
+                    switch = (keepPlayingInBackground to { sharedViewModel.setKeepPlayingInBackground(it) }),
+                )
+                // CyberSync: plain crossfade and its options are removed. Smooth Operatorr is the only transition.
+                SettingItem(
+                    title = "Smooth Operatorr (beta)",
+                    subtitle =
+                        if (castState.isRemote) {
+                            stringResource(Res.string.not_available_while_casting)
+                        } else {
+                            "Beat-matched transitions: measures each song's tempo and bars, nudges the next song's speed up to 6% and swaps the bass on the beat. Off by default"
+                        },
+                    smallSubtitle = true,
+                    switch = (smoothOperator to { sharedViewModel.setSmoothOperator(it) }),
+                    isEnable = !castState.isRemote,
+                )
+                }
             }
         }
         // Deliberately not part of "storage" further down, which is Android-only: tracking and the

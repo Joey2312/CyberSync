@@ -34,7 +34,7 @@ object CyberLook {
 private data class CyberizedShape(
     private val base: CornerBasedShape,
 ) : Shape {
-    private val cut: Shape =
+    private val cut: CornerBasedShape =
         run {
             // The first rounded corner leads; a shape rounded only along its top (sheets) keeps a square bottom.
             val lead = listOf(base.topStart, base.topEnd, base.bottomStart, base.bottomEnd).firstOrNull { it != ZERO } ?: ZERO
@@ -46,7 +46,10 @@ private data class CyberizedShape(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
-    ): Outline = (if (CyberLook.on) cut else base).createOutline(size, layoutDirection, density)
+    ): Outline = current.createOutline(size, layoutDirection, density)
+
+    /** The shape drawn right now. Both are CornerBasedShapes, which glass lenses need (they reject other Shapes). */
+    val current: CornerBasedShape get() = if (CyberLook.on) cut else base
 
     private class Capped(
         private val inner: CornerSize,
@@ -64,3 +67,6 @@ private data class CyberizedShape(
 
 /** See [CyberizedShape]. */
 fun CornerBasedShape.cyber(): Shape = CyberizedShape(this)
+
+/** Unwraps [cyber] for liquid glass: Kyant's lens throws on any Shape that is not corner-based. */
+fun Shape.forGlass(): Shape = (this as? CyberizedShape)?.current ?: this

@@ -2,6 +2,7 @@ package com.maxrave.simpmusic.utils
 
 import coil3.asImage
 import coil3.decode.DataSource
+import coil3.getExtra
 import coil3.intercept.Interceptor
 import coil3.request.ImageResult
 import coil3.request.SuccessResult
@@ -30,6 +31,7 @@ class NoArtworkInterceptor : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val url = chain.request.data.toString()
         if (!url.startsWith("http://") && !url.startsWith("https://")) return chain.proceed()
+        if (chain.request.getExtra(com.maxrave.simpmusic.ui.component.RealArtwork)) return chain.proceed()
         val image = synchronized(cache) { cache.getOrPut(url) { CyberPlate.draw(url).asImage() } }
         return SuccessResult(image = image, request = chain.request, dataSource = DataSource.MEMORY)
     }
