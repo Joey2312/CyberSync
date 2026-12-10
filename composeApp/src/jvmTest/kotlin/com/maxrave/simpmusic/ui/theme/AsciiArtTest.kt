@@ -22,4 +22,21 @@ class AsciiArtTest {
         val art = asciiArt(IntArray(4) { 0xFF808080.toInt() }, cols = 2, rows = 2)
         assert(art.chars.all { it != ' ' })
     }
+
+    @Test
+    fun einkDrawsTheNegativeSoTheFilterPrintsItRightWayRound() {
+        val art = asciiArt(intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), cols = 2, rows = 1, invert = true)
+        assertEquals(ASCII_RAMP.last(), art.chars[0])
+        assertEquals(' ', art.chars[1])
+    }
+
+    @Test
+    fun columnsStartEmptyEndFullAndComeFromBothEdges() {
+        val order = columnReveal(112, seed = 42)
+        assert((0 until 112).all { order.shown(it, 0f) == 0f })
+        assert((0 until 112).all { order.shown(it, 1f) == 1f })
+        assert(order.fromBottom.any { it } && order.fromBottom.any { !it })
+        // Not all at once: halfway through, some columns are done and some have not started.
+        assert((0 until 112).any { order.shown(it, 0.5f) == 1f } && (0 until 112).any { order.shown(it, 0.2f) == 0f })
+    }
 }

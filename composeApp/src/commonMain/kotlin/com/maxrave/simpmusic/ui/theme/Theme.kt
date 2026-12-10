@@ -21,6 +21,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -174,21 +175,29 @@ fun AppTheme(
         @Composable()
         () -> Unit,
 ) {
+    // E-ink is the dark cyber look printed through a flipping filter, so it always starts from that
+    // look: dark, default palette, no Focus mode, whatever the theme and colour settings say.
+    val eink = CyberLook.eink
+    // Which e-ink: the Theme setting picks a black page (dark) or a white one (light).
+    val einkDark = isDarkTheme(themeMode)
+    SideEffect { CyberLook.einkDark = einkDark }
+    // E-ink is a layer on Focus mode: Focus supplies the plain light or dark page, the filter turns it to ink.
+    val focusMode = focusMode || eink
     // Focus mode follows the theme setting (dark by default) in Apple's colours. `isDark` stays the
     // "cyberpunk styling" flag, so it is off for the whole of Focus mode, dark or light.
     val themeDark = isDarkTheme(themeMode)
     val isDark = themeDark && !focusMode
     val focusDark = focusMode && themeDark
     // CyberSync: the cyberpunk palette is the default look; custom/wallpaper colours still win.
-    val neon = themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT
+    val neon = eink || themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT
     val wallpaperScheme =
-        if (themeColorSource == DataStoreManager.THEME_COLOR_WALLPAPER) {
+        if (!eink && themeColorSource == DataStoreManager.THEME_COLOR_WALLPAPER) {
             platformDynamicColorScheme(isDark)
         } else {
             null
         }
     val seedColor =
-        if (themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
+        if (!eink && themeColorSource == DataStoreManager.THEME_COLOR_CUSTOM) {
             customThemeColor ?: seed
         } else {
             seed
@@ -217,7 +226,8 @@ fun AppTheme(
                 modifyColorScheme = { cs -> if (neon) cs.withCyberpunkDark() else cs },
             )
         }
-    SystemBarAppearanceEffect(isDark || focusDark)
+    // On white e-ink paper the status and navigation bar icons must be dark.
+    SystemBarAppearanceEffect(if (eink) einkDark else isDark || focusDark)
     CyberLook.on = isDark
     CyberLook.focus = focusMode
     MaterialExpressiveTheme(
@@ -230,21 +240,25 @@ fun AppTheme(
                 LocalAppColors provides if (isDark || focusDark) DarkAppColors else LightAppColors,
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
-                LocalLiquidGlassEnabled provides (liquidGlassEnabled && !focusMode),
+                LocalLiquidGlassEnabled provides (liquidGlassEnabled && !focusMode && !eink),
             ) {
                 // Every press, move or scroll anywhere counts as use for the idle shutdown. Observed
                 // on the Initial pass and never consumed, so nothing underneath notices.
                 Box(
-                    Modifier.pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent(PointerEventPass.Initial)
-                                IdleShutdown.touch()
+                    Modifier
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    IdleShutdown.touch()
+                                }
                             }
-                        }
-                    },
+                        }.eink(eink, einkDark),
                     propagateMinConstraints = true,
-                ) { content() }
+                ) {
+                    content()
+                    if (eink) EinkRefreshFlash()
+                }
             }
         },
         typography = typo(colorScheme),

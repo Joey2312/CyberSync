@@ -63,6 +63,15 @@ fun AudioPlayingIndicator(
     modifier: Modifier = Modifier,
     color: Color = AudioIndicatorCyan,
 ) {
+    val phase = if (com.maxrave.simpmusic.ui.theme.CyberLook.still) 0.5f else audioPhase()
+
+    Canvas(modifier = modifier) {
+        drawAudioBars(phase, color)
+    }
+}
+
+@Composable
+private fun audioPhase(): Float {
     val transition = rememberInfiniteTransition(label = "audioPlaying")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -74,8 +83,14 @@ fun AudioPlayingIndicator(
             ),
         label = "phase",
     )
+    return phase
+}
 
-    Canvas(modifier = modifier) {
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAudioBars(
+    phase: Float,
+    color: Color,
+) {
+    run {
         val scale = minOf(size.width / AUDIO_COMP_WIDTH, size.height / AUDIO_COMP_HEIGHT)
         val originX = (size.width - AUDIO_COMP_WIDTH * scale) / 2f
         val originY = (size.height - AUDIO_COMP_HEIGHT * scale) / 2f

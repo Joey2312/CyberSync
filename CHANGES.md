@@ -11,6 +11,12 @@ Based on:
 Left out of this repository because no build uses them: the store listing, screenshots, changelogs, GitHub workflows and
 editor configuration of the original project.
 
+## 2.8.0 (10 December 2026)
+
+- E-ink: a new "Focus mode: E-ink" switch under Focus mode in Settings > User interface. It turns Focus mode into black and white ink, with a short e-paper refresh flash between pages. The Theme setting picks a white page (Light) or a black page (Dark). Continuous motion stops: the circuit, sound bar, playing indicator, loaders, scrolling titles, page slides and the cover reveal. New files: `ui/theme/Eink.kt` (the ink filter, and pop-up wrappers so sheets, dialogs and menus are inked too) and `ui/theme/StillMarquee.kt`.
+- ASCII cover art: 224 columns instead of 56 (16 times the characters). It now appears in random columns filling from the top or the bottom, over 1.2 seconds.
+- Not tested on an Android device before release.
+
 ## 2.7.1 (7 December 2026)
 
 - ASCII cover art: the Now Playing square redraws the song's cover in text, in the cover's own colours. It loads once the song is playing and types itself in row by row. Click the square to switch to the sound bar and back

@@ -37,7 +37,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import com.maxrave.simpmusic.ui.theme.Dialog
 import com.maxrave.simpmusic.expect.ui.decodeImageBitmap
 import com.maxrave.simpmusic.expect.ui.toByteArray
 import kotlin.math.max

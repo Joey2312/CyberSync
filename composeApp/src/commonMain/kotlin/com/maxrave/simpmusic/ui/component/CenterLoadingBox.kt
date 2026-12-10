@@ -25,7 +25,7 @@ import kotlinx.coroutines.isActive
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CenterLoadingBox(modifier: Modifier) {
-    if (com.maxrave.simpmusic.ui.theme.CyberLook.focus) {
+    if (com.maxrave.simpmusic.ui.theme.CyberLook.focus || com.maxrave.simpmusic.ui.theme.CyberLook.still) {
         // Focus mode: a still word, no spinner.
         Box(modifier = modifier) {
             androidx.compose.material3.Text(

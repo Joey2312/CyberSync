@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.compose.ui.window.Dialog
+import com.maxrave.simpmusic.ui.theme.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.maxrave.simpmusic.ui.component.AsyncImage
 import com.kyant.backdrop.highlight.Highlight

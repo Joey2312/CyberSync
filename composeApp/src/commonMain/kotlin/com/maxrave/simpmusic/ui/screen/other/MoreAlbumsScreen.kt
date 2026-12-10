@@ -3,7 +3,7 @@ package com.maxrave.simpmusic.ui.screen.other
 import com.maxrave.simpmusic.ui.theme.rememberLoaderHeld
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.MarqueeAnimationMode
-import androidx.compose.foundation.basicMarquee
+import com.maxrave.simpmusic.ui.theme.basicMarquee
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box

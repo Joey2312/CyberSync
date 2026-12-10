@@ -30,7 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.maxrave.simpmusic.ui.theme.AlertDialog
 import com.maxrave.simpmusic.ui.theme.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -41,7 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.ModalBottomSheet
+import com.maxrave.simpmusic.ui.theme.ModalBottomSheet
 import androidx.compose.material3.Text
 import com.maxrave.simpmusic.ui.theme.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState

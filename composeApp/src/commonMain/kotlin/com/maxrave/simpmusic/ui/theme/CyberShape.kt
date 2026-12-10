@@ -24,6 +24,15 @@ object CyberLook {
 
     /** The neon accent picked in Settings (cyan by default). Snapshot state, so every reader redraws when it changes. */
     var accent: Color by mutableStateOf(NeonAccent.CYAN.color)
+
+    /** E-ink (see [Eink]); set by SharedViewModel from the stored setting. Snapshot state, like [accent]. */
+    var eink: Boolean by mutableStateOf(false)
+
+    /** Dark e-ink (black page, white ink): follows the Theme setting. Published by AppTheme. */
+    var einkDark: Boolean by mutableStateOf(false)
+
+    /** E-ink cannot animate: continuous motion (circuit, sound bar, indicators, loaders, scrolling titles) stops. */
+    val still: Boolean get() = eink
 }
 
 /**

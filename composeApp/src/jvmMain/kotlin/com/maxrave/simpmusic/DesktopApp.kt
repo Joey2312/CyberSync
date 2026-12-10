@@ -412,7 +412,9 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
             state = windowState,
             visible = isVisible,
         ) {
-            LaunchedEffect(window) { com.maxrave.simpmusic.ui.component.applyCyberTitleBar(window) }
+            val eink = com.maxrave.simpmusic.ui.theme.CyberLook.eink
+            val einkDark = com.maxrave.simpmusic.ui.theme.CyberLook.einkDark
+            LaunchedEffect(window, eink, einkDark) { com.maxrave.simpmusic.ui.component.applyCyberTitleBar(window, eink, einkDark) }
             // Returning from macOS System Settings is the only reliable time to learn whether the
             // user enabled notifications after denying the one-shot system prompt.
             DisposableEffect(window) {
@@ -507,8 +509,8 @@ fun runDesktopApp(args: Array<String> = emptyArray()) {
                         onCloseRequest = {
                             isVisible = false
                         },
-                        containerColor = if (isDark) Color.Black else Color.White,
-                        titleColor = if (isDark) Color.White else Color.Black,
+                        containerColor = if (eink) com.maxrave.simpmusic.ui.theme.Eink.page(isDark) else if (isDark) Color.Black else Color.White,
+                        titleColor = if (eink) com.maxrave.simpmusic.ui.theme.Eink.ink(isDark) else if (isDark) Color.White else Color.Black,
                     )
                 }
 

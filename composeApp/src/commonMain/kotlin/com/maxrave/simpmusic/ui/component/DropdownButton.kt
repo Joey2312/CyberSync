@@ -1,6 +1,8 @@
 package com.maxrave.simpmusic.ui.component
 
 import com.maxrave.simpmusic.ui.theme.cyber
+import com.maxrave.simpmusic.ui.theme.einkMenu
+import com.maxrave.simpmusic.ui.theme.menuContainerColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -58,7 +60,12 @@ fun DropdownButton(
                         focusedContainerColor = Transparent,
                     ),
             )
-            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.einkMenu(),
+                containerColor = menuContainerColor(),
+            ) {
                 items.forEachIndexed { index, s ->
                     DropdownMenuItem(
                         text = { Text(s, style = typo().bodyMedium) },

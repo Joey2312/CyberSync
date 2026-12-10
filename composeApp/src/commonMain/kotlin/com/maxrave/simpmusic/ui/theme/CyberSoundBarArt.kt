@@ -238,7 +238,9 @@ fun CyberSoundBarArt(
     val measurer = rememberTextMeasurer()
     val mono = monoFontFamily()
     var frame by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(playing) {
+    val still = CyberLook.still
+    LaunchedEffect(playing, still) {
+        if (still) return@LaunchedEffect
         var last = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->

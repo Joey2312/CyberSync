@@ -1,7 +1,7 @@
 package com.maxrave.simpmusic.ui.component
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
+import com.maxrave.simpmusic.ui.theme.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text

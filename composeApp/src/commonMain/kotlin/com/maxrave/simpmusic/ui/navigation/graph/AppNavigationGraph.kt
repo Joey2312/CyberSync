@@ -49,16 +49,16 @@ fun AppNavigationGraph(
         navController,
         startDestination = startDestination,
         enterTransition = {
-            if (CyberLook.focus) EnterTransition.None else fadeIn() + slideInHorizontally { -it }
+            if (CyberLook.focus || CyberLook.eink) EnterTransition.None else fadeIn() + slideInHorizontally { -it }
         },
         exitTransition = {
-            if (CyberLook.focus) ExitTransition.None else fadeOut() + slideOutHorizontally { it }
+            if (CyberLook.focus || CyberLook.eink) ExitTransition.None else fadeOut() + slideOutHorizontally { it }
         },
         popEnterTransition = {
-            if (CyberLook.focus) EnterTransition.None else fadeIn() + slideInHorizontally { -it }
+            if (CyberLook.focus || CyberLook.eink) EnterTransition.None else fadeIn() + slideInHorizontally { -it }
         },
         popExitTransition = {
-            if (CyberLook.focus) ExitTransition.None else fadeOut() + slideOutHorizontally { it }
+            if (CyberLook.focus || CyberLook.eink) ExitTransition.None else fadeOut() + slideOutHorizontally { it }
         },
     ) {
         // Bottom bar destinations

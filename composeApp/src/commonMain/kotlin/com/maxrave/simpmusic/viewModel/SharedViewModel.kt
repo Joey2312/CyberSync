@@ -3,6 +3,7 @@ package com.maxrave.simpmusic.viewModel
 import com.maxrave.simpmusic.utils.IdleShutdown
 import com.maxrave.simpmusic.utils.KeepPlaying
 import com.maxrave.simpmusic.ui.theme.CyberLook
+import com.maxrave.simpmusic.ui.theme.Eink
 import com.maxrave.simpmusic.ui.theme.NeonAccent
 import com.maxrave.simpmusic.ui.theme.neonColorOf
 import com.maxrave.simpmusic.ui.theme.parseNeonHex
@@ -2216,9 +2217,26 @@ class SharedViewModel(
      * stored values, so glass never shows for a moment before Focus mode loads.
      */
     val liquidGlassInEffect: Flow<String> =
-        combine(dataStoreManager.getString(FOCUS_MODE_KEY), dataStoreManager.enableLiquidGlass) { focus, glass ->
-            if (focus == TRUE) FALSE else glass
+        combine(
+            dataStoreManager.getString(FOCUS_MODE_KEY),
+            dataStoreManager.getString(Eink.KEY),
+            dataStoreManager.enableLiquidGlass,
+        ) { focus, eink, glass ->
+            if (focus == TRUE || eink == TRUE) FALSE else glass
         }.distinctUntilChanged()
+
+    /** E-ink: the whole app as ink on paper. CyberLook.eink follows it. */
+    val einkMode: StateFlow<Boolean> =
+        dataStoreManager.getString(Eink.KEY).map { it == TRUE }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    init {
+        // E-ink only applies on top of Focus mode.
+        viewModelScope.launch { combine(focusMode, einkMode) { f, e -> f && e }.collect { CyberLook.eink = it } }
+    }
+
+    fun setEinkMode(on: Boolean) {
+        viewModelScope.launch { dataStoreManager.putString(Eink.KEY, if (on) TRUE else FALSE) }
+    }
 
     /** The neon accent picked in Settings; CyberLook.accent follows it so the whole theme recolours. */
     private val neonStored = dataStoreManager.getString(NEON_ACCENT_KEY)

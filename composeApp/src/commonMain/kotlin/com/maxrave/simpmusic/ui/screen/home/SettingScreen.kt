@@ -24,7 +24,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import com.maxrave.simpmusic.ui.theme.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -53,9 +53,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.maxrave.simpmusic.ui.theme.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
-import androidx.compose.material3.BasicAlertDialog
+import com.maxrave.simpmusic.ui.theme.BasicAlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,7 +63,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
+import com.maxrave.simpmusic.ui.theme.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -597,6 +597,7 @@ fun SettingScreen(
     val updateRepo by sharedViewModel.updateRepo.collectAsStateWithLifecycle()
     val homePicks by sharedViewModel.homePicks.collectAsStateWithLifecycle()
     val focusMode by sharedViewModel.focusMode.collectAsStateWithLifecycle()
+    val einkMode by sharedViewModel.einkMode.collectAsStateWithLifecycle()
     val neonAccent by sharedViewModel.neonAccent.collectAsStateWithLifecycle()
     val neonCustomHex by sharedViewModel.neonCustomHex.collectAsStateWithLifecycle()
     val idleShutdown by sharedViewModel.idleShutdown.collectAsStateWithLifecycle()
@@ -824,6 +825,12 @@ fun SettingScreen(
                         title = "Focus mode",
                         subtitle = "Apple-style look with no animations, glass or effects",
                         switch = (focusMode to { sharedViewModel.setFocusMode(it) }),
+                    )
+                    SettingItem(
+                        title = "Focus mode: E-ink",
+                        subtitle = "Focus mode printed in black and white ink, with a refresh flash between pages. Theme Dark is a black page, Light a white one",
+                        switch = (einkMode to { sharedViewModel.setEinkMode(it) }),
+                        isEnable = focusMode,
                     )
                     SettingItem(
                         title = "Close when idle",

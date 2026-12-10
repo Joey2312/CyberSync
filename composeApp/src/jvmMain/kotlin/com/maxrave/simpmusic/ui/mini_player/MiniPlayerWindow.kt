@@ -1,5 +1,7 @@
 package com.maxrave.simpmusic.ui.mini_player
 
+import com.maxrave.simpmusic.ui.theme.eink
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,11 +126,17 @@ fun MiniPlayerWindow(
                 )
         }
 
-        MiniPlayerRoot(
-            sharedViewModel = sharedViewModel,
-            onClose = onCloseRequest,
-            windowState = windowState,
-            window = window,
-        )
+        // Its own window, outside the app's filtered root.
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.eink(),
+            propagateMinConstraints = true,
+        ) {
+            MiniPlayerRoot(
+                sharedViewModel = sharedViewModel,
+                onClose = onCloseRequest,
+                windowState = windowState,
+                window = window,
+            )
+        }
     }
 }
